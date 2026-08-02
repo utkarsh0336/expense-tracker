@@ -729,6 +729,92 @@ a { color: inherit; text-decoration: none; }
 .profile-bar-90  { width: 90%; }
 .profile-bar-100 { width: 100%; }
 
+.profile-filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    background: var(--paper-warm);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-lg);
+    padding: 0.75rem 1.25rem;
+}
+
+.range-pills {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.range-pill {
+    padding: 0.55rem 1.1rem;
+    border-radius: 999px;
+    background: var(--paper-card);
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.2s, color 0.2s;
+}
+
+.range-pill:hover {
+    background: var(--accent-light);
+}
+
+.range-pill.active {
+    background: var(--accent);
+    color: var(--paper);
+}
+
+.filter-divider {
+    width: 1px;
+    align-self: stretch;
+    background: var(--border);
+}
+
+.custom-range-form {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.date-input {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    color: var(--ink);
+    background: var(--paper-card);
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.date-input:focus { border-color: var(--accent); }
+
+.to-label {
+    font-size: 0.875rem;
+    color: var(--ink-muted);
+}
+
+.btn-apply {
+    padding: 0.55rem 1.25rem;
+    border: none;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--paper);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-apply:hover { background: var(--ink); }
+
 /* ------------------------------------------------------------------ */
 /* Responsive                                                          */
 /* ------------------------------------------------------------------ */
@@ -759,4 +845,6 @@ a { color: inherit; text-decoration: none; }
 
     .profile-user-card { flex-direction: column; text-align: center; }
     .profile-table { display: block; overflow-x: auto; }
+    .profile-filter-bar { flex-direction: column; align-items: stretch; }
+    .filter-divider { display: none; }
 }

@@ -111,3 +111,90 @@ Examples of what to record:
 - Common assertion patterns used across the test suite
 - Edge cases or bugs discovered while writing tests
 - Which test files cover which routes/features (to avoid duplication)
+
+## Institutional Notes (Spendly) — updated as tests are written
+
+### Fixtures (tests/conftest.py — do not redefine, just reuse)
+- `app` — **session-scoped**. Patches `database.db.DB_PATH` to a throwaway
+  file under `tmp_path_factory` *before* `app.py` is imported (app.py runs
+  `init_db()`/`seed_db()` at import time as a side effect). This means the
+  DB is a **real shared sqlite file for the whole test session**, not a
+  fresh in-memory DB per test — always use `new_user_id` (unique per test
+  via `uuid`) when inserting expenses so tests stay independent; never
+  mutate the shared demo user's data.
+- `client` — supplied by `pytest-flask` (depends on the `app` fixture
+  above). No custom `client` fixture needed/defined.
+- `demo_user_id` — id of the seeded `demo@spendly.com` / "Demo User".
+  Seed data (from `seed_db()`) is dated within the *current* calendar
+  month — don't assert exact totals for this user in month/rolling-range
+  tests (that's an implementation/seed detail); use it only for
+  structural/markup checks (active pill, ₹ presence, auth) where the
+  exact numbers don't matter.
+- `new_user_id` — creates a brand-new user with a unique uuid email and
+  **zero expenses**. Preferred for any test that needs deterministic,
+  spec-derived expected totals — add controlled expenses via `add_expense`
+  and compute expectations independently rather than hardcoding.
+- `add_expense(user_id, amount, category, date_str, description="")` —
+  raw parameterized INSERT helper, commits and closes its own connection.
+
+### Routes covered so far
+- `GET /profile` — protected (redirects 302 → `/login` when
+  `session["user_id"]` absent). Accepts `?range=<all|month|3m|6m>` and
+  `?start=&end=` (custom range takes priority over `range` when both
+  present and valid; falls back to `range`, then `all`, on invalid
+  custom input — see Step 6 spec nuance below).
+- `GET /login`, `POST /login`, `GET/POST /register`, `GET /logout` exist
+  but aren't the focus of the date-filter test file.
+- `/expenses/add`, `/expenses/<id>/edit`, `/expenses/<id>/delete` are
+  still stub placeholders as of Step 6 — do not write tests for them yet.
+
+### Assertion patterns that work well
+- For HTML markup checks (active pill classes, date-input values), avoid
+  brittle exact full-string matches against the rendered template
+  (e.g. `'href="/profile?range=all" class="range-pill active"'`) since
+  attribute order/spacing is an implementation detail. Prefer small regex
+  helpers that extract the relevant tag by a stable anchor (e.g. `href`
+  containing `range=<key>`, or `name="start"`) and then inspect just the
+  `class`/`value` attribute within that tag. See
+  `tests/test_06-date-filter-profile-page.py` (`_pill_tag`,
+  `_pill_is_active`, `_input_tag`, `_input_value`) for a reusable pattern.
+- For date-window features, don't hardcode calendar boundaries — compute
+  expected bounds independently in the test file from the spec's stated
+  algorithm (e.g. "full calendar month", "rolling N-calendar-month window
+  ending today", calendar-correct via `calendar.monthrange`) rather than
+  importing the app's internal helpers. Then prove inclusion/exclusion by
+  inserting expenses at/just-outside the computed boundaries and checking
+  for their (absence of) description text in the response body.
+- Rupee formatting is always 2 decimals (`₹0.00`, `₹12.50`) — safe to
+  assert on `f"{amount:.2f}"` substrings rather than exact page layout.
+
+### Spec nuances worth remembering (Step 6 — date filter)
+- Preset keys are an exact allow-list `{"all", "month", "3m", "6m"}`;
+  anything else (including case variants like `"ALL"`, empty string, or
+  garbage) must silently fall back to `all` — never a 500.
+- If a custom `start`/`end` pair is invalid (malformed, reversed, or one
+  missing) **and** a `range` param is also present, the view must fall
+  back to that `range`, not necessarily all-time. Easy nuance to miss;
+  worth its own dedicated test
+  (`test_profile_invalid_custom_range_falls_back_to_range_param_not_all`).
+- `"month"` means the *whole* calendar month (1st–last day), not
+  "so-far-this-month" — expenses dated later in the month than "today"
+  must still be included. `"3m"`/`"6m"` are rolling windows *ending
+  today* (inclusive of today, excludes tomorrow).
+- Query params (`range`, `start`, `end`) must never be reflected raw/
+  unescaped into the page and must never be able to error out the route
+  — worth testing directly with SQL-injection-shaped and `<script>`-
+  shaped payloads via `client.get(path, query_string={...})` (lets
+  Werkzeug urlencode special characters correctly, unlike hand-building
+  the query string in the path).
+
+### Files covering what (avoid duplicating)
+- `tests/test_backend_connection.py` — `get_user_by_id`,
+  `get_summary_stats`, `get_recent_transactions`, `get_category_breakdown`
+  (both all-time and date-filtered signatures), and `GET /profile` for
+  Step 5 (all-time) + Step 6 (range/custom-range) behavior.
+- `tests/test_06-date-filter-profile-page.py` — a second, independent
+  pass at the full Step 6 spec (presets, custom range, fallback nuances,
+  active-pill markup, injection/edge-case safety, UI structure from the
+  spec's Templates section). Written per an explicit task instruction to
+  live in its own file rather than extend `test_backend_connection.py`.
