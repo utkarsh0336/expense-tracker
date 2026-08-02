@@ -1,13 +1,34 @@
 import os
 import sqlite3
+from datetime import datetime
 
 from flask import Flask, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
 from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
+from database.queries import (
+    get_category_breakdown,
+    get_recent_transactions,
+    get_summary_stats,
+    get_user_by_id,
+)
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key")
+
+
+def _initials(name):
+    parts = name.split()
+    if not parts:
+        return ""
+    if len(parts) == 1:
+        return parts[0][:2].upper()
+    return (parts[0][0] + parts[-1][0]).upper()
+
+
+def _format_display_date(iso_date):
+    d = datetime.strptime(iso_date, "%Y-%m-%d")
+    return f"{d.strftime('%b')} {d.day}, {d.year}"
 
 with app.app_context():
     init_db()
@@ -101,41 +122,40 @@ def logout():
 
 @app.route("/profile")
 def profile():
-    if not session.get("user_id"):
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+
+    user_data = get_user_by_id(user_id)
+    if user_data is None:
+        session.clear()
         return redirect(url_for("login"))
 
     user = {
-        "name": "Demo User",
-        "email": "demo@spendly.com",
-        "initials": "DU",
-        "member_since": "March 2026",
+        "name": user_data["name"],
+        "email": user_data["email"],
+        "initials": _initials(user_data["name"]),
+        "member_since": user_data["member_since"],
     }
 
-    summary = {
-        "total_spent": 334.54,
-        "transaction_count": 8,
-        "top_category": "Bills",
-    }
+    # --- SECTION: summary stats (subagent 2) ---
+    summary = get_summary_stats(user_id)
 
+    # --- SECTION: transaction history (subagent 1) ---
     transactions = [
-        {"date": "Aug 1, 2026", "description": "Coffee and bagel", "category": "Food", "amount": 12.50},
-        {"date": "Jul 29, 2026", "description": "Weekly grocery shopping", "category": "Food", "amount": 54.30},
-        {"date": "Jul 25, 2026", "description": "Birthday gift for a friend", "category": "Other", "amount": 20.00},
-        {"date": "Jul 21, 2026", "description": "New running shoes", "category": "Shopping", "amount": 62.75},
-        {"date": "Jul 18, 2026", "description": "Movie tickets", "category": "Entertainment", "amount": 15.00},
-        {"date": "Jul 15, 2026", "description": "Pharmacy — vitamins", "category": "Health", "amount": 45.00},
-        {"date": "Jul 12, 2026", "description": "Electricity bill", "category": "Bills", "amount": 89.99},
-        {"date": "Jul 10, 2026", "description": "Metro card top-up", "category": "Transport", "amount": 35.00},
+        {
+            "date": _format_display_date(t["date"]),
+            "description": t["description"],
+            "category": t["category"],
+            "amount": t["amount"],
+        }
+        for t in get_recent_transactions(user_id)
     ]
 
+    # --- SECTION: category breakdown (subagent 3) ---
     categories = [
-        {"name": "Bills", "amount": 89.99, "percent": 30},
-        {"name": "Food", "amount": 66.80, "percent": 20},
-        {"name": "Shopping", "amount": 62.75, "percent": 20},
-        {"name": "Health", "amount": 45.00, "percent": 10},
-        {"name": "Transport", "amount": 35.00, "percent": 10},
-        {"name": "Other", "amount": 20.00, "percent": 10},
-        {"name": "Entertainment", "amount": 15.00, "percent": 10},
+        {"name": c["name"], "amount": c["amount"], "percent": c["pct"]}
+        for c in get_category_breakdown(user_id)
     ]
 
     return render_template(
