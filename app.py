@@ -1,6 +1,7 @@
+import calendar
 import os
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import Flask, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
@@ -29,6 +30,48 @@ def _initials(name):
 def _format_display_date(iso_date):
     d = datetime.strptime(iso_date, "%Y-%m-%d")
     return f"{d.strftime('%b')} {d.day}, {d.year}"
+
+
+VALID_RANGES = {"all", "month", "3m", "6m"}
+ROLLING_MONTH_WINDOWS = {"3m": 3, "6m": 6}
+
+
+def _subtract_months(d, months):
+    month_index = d.month - 1 - months
+    year = d.year + month_index // 12
+    month = month_index % 12 + 1
+    day = min(d.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day)
+
+
+def _range_bounds(range_key):
+    today = date.today()
+    if range_key == "month":
+        # Calendar month, not "so far this month" — expenses can be dated
+        # anywhere in the month (seed_db() dates some in the future relative
+        # to "today"), so the window must cover the whole month to include them.
+        start = today.replace(day=1)
+        end = date(today.year, today.month, calendar.monthrange(today.year, today.month)[1])
+        return start.isoformat(), end.isoformat()
+    if range_key in ROLLING_MONTH_WINDOWS:
+        start = _subtract_months(today, ROLLING_MONTH_WINDOWS[range_key])
+        return start.isoformat(), today.isoformat()
+    return None, None  # "all"
+
+
+def _parse_custom_range(start_arg, end_arg):
+    # native <input type="date"> always submits ISO YYYY-MM-DD regardless of locale display
+    if not start_arg or not end_arg:
+        return None, None
+    try:
+        start_d = datetime.strptime(start_arg, "%Y-%m-%d").date()
+        end_d = datetime.strptime(end_arg, "%Y-%m-%d").date()
+    except ValueError:
+        return None, None
+    if start_d > end_d:
+        return None, None
+    return start_d.isoformat(), end_d.isoformat()
+
 
 with app.app_context():
     init_db()
@@ -138,8 +181,20 @@ def profile():
         "member_since": user_data["member_since"],
     }
 
+    custom_start, custom_end = _parse_custom_range(
+        request.args.get("start", "").strip(), request.args.get("end", "").strip()
+    )
+    if custom_start is not None:
+        current_range = None  # no preset pill is active while a custom range is applied
+        start_date, end_date = custom_start, custom_end
+    else:
+        current_range = request.args.get("range", "all")
+        if current_range not in VALID_RANGES:
+            current_range = "all"
+        start_date, end_date = _range_bounds(current_range)
+
     # --- SECTION: summary stats (subagent 2) ---
-    summary = get_summary_stats(user_id)
+    summary = get_summary_stats(user_id, start_date=start_date, end_date=end_date)
 
     # --- SECTION: transaction history (subagent 1) ---
     transactions = [
@@ -149,13 +204,13 @@ def profile():
             "category": t["category"],
             "amount": t["amount"],
         }
-        for t in get_recent_transactions(user_id)
+        for t in get_recent_transactions(user_id, start_date=start_date, end_date=end_date)
     ]
 
     # --- SECTION: category breakdown (subagent 3) ---
     categories = [
         {"name": c["name"], "amount": c["amount"], "percent": c["pct"]}
-        for c in get_category_breakdown(user_id)
+        for c in get_category_breakdown(user_id, start_date=start_date, end_date=end_date)
     ]
 
     return render_template(
@@ -164,6 +219,9 @@ def profile():
         summary=summary,
         transactions=transactions,
         categories=categories,
+        current_range=current_range,
+        filter_start=start_date or "",
+        filter_end=end_date or "",
     )
 
 

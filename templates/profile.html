@@ -30,6 +30,27 @@
         </div>
     </div>
 
+    <div class="profile-filter-bar">
+        <div class="range-pills">
+            {% set range_options = [
+                ("all", "All Time"),
+                ("month", "This Month"),
+                ("3m", "Last 3 Months"),
+                ("6m", "Last 6 Months"),
+            ] %}
+            {% for key, label in range_options %}
+            <a href="{{ url_for('profile', range=key) }}" class="range-pill {{ 'active' if current_range == key else '' }}">{{ label }}</a>
+            {% endfor %}
+        </div>
+        <div class="filter-divider"></div>
+        <form method="GET" action="{{ url_for('profile') }}" class="custom-range-form">
+            <input type="date" name="start" class="date-input" value="{{ filter_start }}">
+            <span class="to-label">to</span>
+            <input type="date" name="end" class="date-input" value="{{ filter_end }}">
+            <button type="submit" class="btn-apply">Apply</button>
+        </form>
+    </div>
+
     <div class="profile-main">
 
         <div class="profile-card">
