@@ -14,12 +14,21 @@ with app.app_context():
     seed_db()
 
 
+@app.context_processor
+def inject_current_user():
+    if session.get("user_id"):
+        return {"current_user_name": "Demo User"}
+    return {}
+
+
 # ------------------------------------------------------------------ #
 # Routes                                                              #
 # ------------------------------------------------------------------ #
 
 @app.route("/")
 def landing():
+    if session.get("user_id"):
+        return redirect(url_for("profile"))
     return render_template("landing.html")
 
 
@@ -92,7 +101,50 @@ def logout():
 
 @app.route("/profile")
 def profile():
-    return "Profile page — coming in Step 4"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    user = {
+        "name": "Demo User",
+        "email": "demo@spendly.com",
+        "initials": "DU",
+        "member_since": "March 2026",
+    }
+
+    summary = {
+        "total_spent": 334.54,
+        "transaction_count": 8,
+        "top_category": "Bills",
+    }
+
+    transactions = [
+        {"date": "Aug 1, 2026", "description": "Coffee and bagel", "category": "Food", "amount": 12.50},
+        {"date": "Jul 29, 2026", "description": "Weekly grocery shopping", "category": "Food", "amount": 54.30},
+        {"date": "Jul 25, 2026", "description": "Birthday gift for a friend", "category": "Other", "amount": 20.00},
+        {"date": "Jul 21, 2026", "description": "New running shoes", "category": "Shopping", "amount": 62.75},
+        {"date": "Jul 18, 2026", "description": "Movie tickets", "category": "Entertainment", "amount": 15.00},
+        {"date": "Jul 15, 2026", "description": "Pharmacy — vitamins", "category": "Health", "amount": 45.00},
+        {"date": "Jul 12, 2026", "description": "Electricity bill", "category": "Bills", "amount": 89.99},
+        {"date": "Jul 10, 2026", "description": "Metro card top-up", "category": "Transport", "amount": 35.00},
+    ]
+
+    categories = [
+        {"name": "Bills", "amount": 89.99, "percent": 30},
+        {"name": "Food", "amount": 66.80, "percent": 20},
+        {"name": "Shopping", "amount": 62.75, "percent": 20},
+        {"name": "Health", "amount": 45.00, "percent": 10},
+        {"name": "Transport", "amount": 35.00, "percent": 10},
+        {"name": "Other", "amount": 20.00, "percent": 10},
+        {"name": "Entertainment", "amount": 15.00, "percent": 10},
+    ]
+
+    return render_template(
+        "profile.html",
+        user=user,
+        summary=summary,
+        transactions=transactions,
+        categories=categories,
+    )
 
 
 @app.route("/expenses/add")
