@@ -75,7 +75,7 @@ def get_recent_transactions(user_id, limit=10, start_date=None, end_date=None):
     try:
         rows = conn.execute(
             f"""
-            SELECT date, description, category, amount
+            SELECT id, date, description, category, amount
             FROM expenses
             WHERE user_id = ?{clause}
             ORDER BY date DESC, id DESC
@@ -121,11 +121,13 @@ def get_category_breakdown(user_id, start_date=None, end_date=None):
         # 0%-rounded category would render as a FULL-width bar, not empty.
         # Floor every category at 10 and let the largest absorb the remainder.
         pct = max(10, round(share / 10) * 10)
-        breakdown.append({
-            "name": row["category"],
-            "amount": round(row["total"], 2),
-            "pct": pct,
-        })
+        breakdown.append(
+            {
+                "name": row["category"],
+                "amount": round(row["total"], 2),
+                "pct": pct,
+            }
+        )
 
     remainder = 100 - sum(item["pct"] for item in breakdown)
     if remainder != 0:

@@ -12,9 +12,11 @@ from database.db import (
     create_expense,
     create_user,
     get_db,
+    get_expense_by_id,
     get_user_by_email,
     init_db,
     seed_db,
+    update_expense,
 )
 from database.queries import (
     get_category_breakdown,
@@ -60,7 +62,9 @@ def _range_bounds(range_key):
         # anywhere in the month (seed_db() dates some in the future relative
         # to "today"), so the window must cover the whole month to include them.
         start = today.replace(day=1)
-        end = date(today.year, today.month, calendar.monthrange(today.year, today.month)[1])
+        end = date(
+            today.year, today.month, calendar.monthrange(today.year, today.month)[1]
+        )
         return start.isoformat(), end.isoformat()
     if range_key in ROLLING_MONTH_WINDOWS:
         start = _subtract_months(today, ROLLING_MONTH_WINDOWS[range_key])
@@ -114,6 +118,7 @@ def inject_current_user():
 # ------------------------------------------------------------------ #
 # Routes                                                              #
 # ------------------------------------------------------------------ #
+
 
 @app.route("/")
 def landing():
@@ -173,7 +178,9 @@ def login():
 
     user = get_user_by_email(email)
     if user is None or not check_password_hash(user["password_hash"], password):
-        return render_template("login.html", error="Invalid email or password.", email=email)
+        return render_template(
+            "login.html", error="Invalid email or password.", email=email
+        )
 
     session["user_id"] = user["id"]
     return redirect(url_for("profile"))
@@ -182,6 +189,7 @@ def login():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
+
 
 @app.route("/logout")
 def logout():
@@ -225,18 +233,23 @@ def profile():
     # --- SECTION: transaction history (subagent 1) ---
     transactions = [
         {
+            "id": t["id"],
             "date": _format_display_date(t["date"]),
             "description": t["description"],
             "category": t["category"],
             "amount": t["amount"],
         }
-        for t in get_recent_transactions(user_id, start_date=start_date, end_date=end_date)
+        for t in get_recent_transactions(
+            user_id, start_date=start_date, end_date=end_date
+        )
     ]
 
     # --- SECTION: category breakdown (subagent 3) ---
     categories = [
         {"name": c["name"], "amount": c["amount"], "percent": c["pct"]}
-        for c in get_category_breakdown(user_id, start_date=start_date, end_date=end_date)
+        for c in get_category_breakdown(
+            user_id, start_date=start_date, end_date=end_date
+        )
     ]
 
     return render_template(
@@ -289,9 +302,48 @@ def add_expense():
     return redirect(url_for("profile"))
 
 
-@app.route("/expenses/<int:id>/edit")
+@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
 def edit_expense(id):
-    return "Edit expense — coming in Step 8"
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+
+    expense = get_expense_by_id(id, user_id)
+    if expense is None:
+        return redirect(url_for("profile"))
+
+    if request.method == "GET":
+        return render_template(
+            "edit_expense.html",
+            categories=CATEGORIES,
+            expense=expense,
+            amount=f"{expense['amount']:.2f}",
+            category=expense["category"],
+            expense_date=expense["date"],
+            description=expense["description"] or "",
+        )
+
+    amount_raw = request.form.get("amount", "").strip()
+    category = request.form.get("category", "").strip()
+    expense_date = request.form.get("date", "").strip()
+    description = request.form.get("description", "").strip()
+
+    amount, error = _validate_expense_form(amount_raw, category, expense_date)
+
+    if error:
+        return render_template(
+            "edit_expense.html",
+            categories=CATEGORIES,
+            expense=expense,
+            error=error,
+            amount=amount_raw,
+            category=category,
+            expense_date=expense_date,
+            description=description,
+        )
+
+    update_expense(id, user_id, amount, category, expense_date, description)
+    return redirect(url_for("profile", updated=1))
 
 
 @app.route("/expenses/<int:id>/delete")
