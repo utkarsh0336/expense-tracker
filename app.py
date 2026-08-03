@@ -11,6 +11,7 @@ from database.db import (
     CATEGORIES,
     create_expense,
     create_user,
+    delete_expense as db_delete_expense,
     get_db,
     get_expense_by_id,
     get_user_by_email,
@@ -346,9 +347,18 @@ def edit_expense(id):
     return redirect(url_for("profile", updated=1))
 
 
-@app.route("/expenses/<int:id>/delete")
+@app.route("/expenses/<int:id>/delete", methods=["POST"])
 def delete_expense(id):
-    return "Delete expense — coming in Step 9"
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+
+    expense = get_expense_by_id(id, user_id)
+    if expense is None:
+        return redirect(url_for("profile"))
+
+    db_delete_expense(id, user_id)
+    return redirect(url_for("profile", deleted=1))
 
 
 if __name__ == "__main__":

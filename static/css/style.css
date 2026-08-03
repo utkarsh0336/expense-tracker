@@ -297,9 +297,11 @@ a { color: inherit; text-decoration: none; }
     color: var(--ink-soft);
     padding: 0.65rem 1.5rem;
     border-radius: var(--radius-sm);
+    font-family: var(--font-body);
     font-size: 0.9rem;
     font-weight: 500;
     border: 1px solid var(--border);
+    cursor: pointer;
     transition: all 0.2s;
     text-decoration: none;
 }
@@ -312,6 +314,17 @@ a { color: inherit; text-decoration: none; }
 .btn-ghost:hover {
     border-color: var(--ink);
     color: var(--ink);
+}
+
+.btn-danger {
+    color: var(--danger);
+    border-color: var(--danger);
+}
+
+.btn-danger:hover {
+    background: var(--danger-light);
+    color: var(--danger);
+    border-color: var(--danger);
 }
 
 /* ------------------------------------------------------------------ */
@@ -702,6 +715,12 @@ a { color: inherit; text-decoration: none; }
 .profile-table th.amount,
 .profile-table td.amount {
     text-align: right;
+}
+
+.delete-form {
+    display: inline-block;
+    margin-left: 0.5rem;
+    vertical-align: middle;
 }
 
 .cat-badge {
