@@ -5,7 +5,11 @@
 {% block content %}
 
 {% if request.args.get('updated') %}
-<div class="toast toast-success" id="expense-toast">Expense updated</div>
+<div class="toast toast-success" id="expense-updated-toast">Expense updated</div>
+{% endif %}
+
+{% if request.args.get('deleted') %}
+<div class="toast toast-success" id="expense-deleted-toast">Expense deleted</div>
 {% endif %}
 
 <section class="profile-section">
@@ -82,7 +86,12 @@
                             </span>
                         </td>
                         <td class="amount">₹{{ "%.2f"|format(tx.amount) }}</td>
-                        <td><a href="{{ url_for('edit_expense', id=tx.id) }}" class="btn-ghost btn-ghost-sm">Edit</a></td>
+                        <td>
+                            <a href="{{ url_for('edit_expense', id=tx.id) }}" class="btn-ghost btn-ghost-sm">Edit</a>
+                            <form method="POST" action="{{ url_for('delete_expense', id=tx.id) }}" class="delete-form">
+                                <button type="submit" class="btn-ghost btn-ghost-sm btn-danger">Delete</button>
+                            </form>
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
