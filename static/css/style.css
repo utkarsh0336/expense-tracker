@@ -544,6 +544,10 @@ a { color: inherit; text-decoration: none; }
     gap: 1.5rem;
 }
 
+.profile-add-btn {
+    margin-left: auto;
+}
+
 .profile-avatar {
     flex-shrink: 0;
     width: 64px;
@@ -844,6 +848,7 @@ a { color: inherit; text-decoration: none; }
     .hero { padding: 3rem 1rem 2rem; }
 
     .profile-user-card { flex-direction: column; text-align: center; }
+    .profile-add-btn { margin-left: 0; }
     .profile-table { display: block; overflow-x: auto; }
     .profile-filter-bar { flex-direction: column; align-items: stretch; }
     .filter-divider { display: none; }
